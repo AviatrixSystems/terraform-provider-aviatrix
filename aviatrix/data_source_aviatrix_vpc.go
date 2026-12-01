@@ -73,6 +73,11 @@ func dataSourceAviatrixVpc() *schema.Resource {
 				Computed:    true,
 				Description: "Resource group of the Azure VPC created.",
 			},
+			"extended_zone": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Description: "Azure extended zone of the VNet, when it was created in one.",
+			},
 			"subnets": {
 				Type:        schema.TypeList,
 				Computed:    true,
@@ -253,6 +258,7 @@ func dataSourceAviatrixVpcRead(d *schema.ResourceData, meta any) error {
 		azureVnetResourceId := "/subscriptions/" + subscriptionId + "/resourceGroups/" + resourceGroup + "/providers/Microsoft.Network/virtualNetworks/" + vC.Name
 		mustSet(d, "resource_group", resourceGroup)
 		mustSet(d, "azure_vnet_resource_id", azureVnetResourceId)
+		mustSet(d, "extended_zone", vC.ExtendedZone)
 	}
 
 	var subnetList []map[string]string

@@ -24,6 +24,7 @@ type Vpc struct {
 	PrivateSubnets         []SubnetInfo
 	PublicRoutesOnly       bool
 	ResourceGroup          string `json:"resource_group,omitempty"`
+	ExtendedZone           string `form:"extended_zone,omitempty" json:"extended_zone,omitempty"`
 	EnableIpv6             bool   `form:"enable_ipv6,omitempty" json:"enable_ipv6,omitempty"`
 	VpcIpv6Cidr            string `form:"vpc_ipv6_cidr,omitempty" json:"vpc_ipv6_cidr,omitempty"`
 	Ipv6AccessType         string `form:"ipv6_access_type,omitempty" json:"ipv6_access_type,omitempty"`
@@ -46,6 +47,7 @@ type VpcEdit struct {
 	PrivateSubnets         []SubnetInfo `json:"private_subnets,omitempty"`
 	EnableIpv6             bool         `form:"enable_ipv6,omitempty" json:"enable_ipv6,omitempty"`
 	VpcIpv6Cidr            string       `form:"vpc_ipv6_cidr,omitempty" json:"vpc_ipv6_cidr,omitempty"`
+	ExtendedZone           string       `json:"extended_zone,omitempty"`
 }
 
 type VpcResp struct {
@@ -111,6 +113,9 @@ func (c *Client) CreateVpc(vpc *Vpc) error {
 	}
 	if vpc.ResourceGroup != "" {
 		form["resource_group"] = vpc.ResourceGroup
+	}
+	if vpc.ExtendedZone != "" {
+		form["extended_zone"] = vpc.ExtendedZone
 	}
 
 	if vpc.EnableIpv6 {
@@ -222,6 +227,7 @@ func (c *Client) GetVpc(vpc *Vpc) (*Vpc, error) {
 	vpc.EnablePrivateOobSubnet = data.Results.EnablePrivateOobSubnet
 	vpc.EnableIpv6 = data.Results.EnableIpv6
 	vpc.VpcIpv6Cidr = data.Results.VpcIpv6Cidr
+	vpc.ExtendedZone = data.Results.ExtendedZone
 	return vpc, nil
 }
 

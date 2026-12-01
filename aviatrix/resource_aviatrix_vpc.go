@@ -150,6 +150,13 @@ func resourceAviatrixVpc() *schema.Resource {
 				Computed:    true,
 				Description: "Resource group of the Azure VPC created.",
 			},
+			"extended_zone": {
+				Type:     schema.TypeString,
+				Optional: true,
+				ForceNew: true,
+				Description: "Azure extended zone, for example perth. Region must be the parent region. " +
+					"Only available for Azure (8), Azure GOV (32) and Azure CHINA (2048).",
+			},
 			"private_subnets": {
 				Type:        schema.TypeList,
 				Computed:    true,
@@ -405,6 +412,13 @@ func resourceAviatrixVpcCreate(d *schema.ResourceData, meta any) error {
 		vpc.ResourceGroup = mustString(resourceGroup)
 	}
 
+	if extendedZone, ok := d.GetOk("extended_zone"); ok {
+		if !goaviatrix.IsCloudType(vpc.CloudType, goaviatrix.AzureArmRelatedCloudTypes) {
+			return fmt.Errorf("'extended_zone' is only valid for Azure (8), Azure GOV (32) and Azure CHINA (2048)")
+		}
+		vpc.ExtendedZone = mustString(extendedZone)
+	}
+
 	// Handle IPv6 fields
 	if ipv6Enabled {
 		if err := IPv6SupportedOnCloudType(vpc.CloudType); err != nil {
@@ -542,6 +556,7 @@ func resourceAviatrixVpcRead(d *schema.ResourceData, meta any) error {
 		azureVnetResourceId := "/subscriptions/" + subscriptionId + "/resourceGroups/" + resourceGroup + "/providers/Microsoft.Network/virtualNetworks/" + vC.Name
 		mustSet(d, "resource_group", resourceGroup)
 		mustSet(d, "azure_vnet_resource_id", azureVnetResourceId)
+		mustSet(d, "extended_zone", vC.ExtendedZone)
 	}
 
 	// GetVpc sources subnets from the controller DB, which is not reconciled

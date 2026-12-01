@@ -43,6 +43,7 @@ In addition to all arguments above, the following attributes are exported:
 * `aviatrix_firenet_vpc` - Switch if the VPC created is an Aviatrix FireNet VPC or not.
 * `vpc_id` - ID of the VPC created.
 * `resource_group` - Resource group of the Azure VPC created.
+* `extended_zone` - Azure extended zone of the VNet, when the VNet was created in one.
 * `azure_vnet_resource_id` - Azure vnet resource ID.
 * `route_tables` - List of route table ids associated with this VPC. Only populated for AWS, AWSGov and Azure vpc.
 * `subnets` - List of subnet of the VPC created.

@@ -56,6 +56,17 @@ resource "aviatrix_vpc" "azure_vnet" {
 }
 ```
 ```hcl
+# Create an Azure VNet in the Perth extended zone
+resource "aviatrix_vpc" "azure_perth_vnet" {
+  cloud_type    = 8
+  account_name  = "devops"
+  region        = "Australia East"
+  name          = "azure-perth-vnet"
+  cidr          = "12.0.0.0/16"
+  extended_zone = "perth"
+}
+```
+```hcl
 # Create an OCI VPC
 resource "aviatrix_vpc" "oci_vpc" {
   cloud_type   = 16
@@ -189,6 +200,7 @@ The following arguments are supported:
 * `num_of_subnet_pairs` - (Optional) Number of public subnet and private subnet pair created. Only supported for AWS, Azure provider. Example: 1. Available in provider version R2.17+.
 * `enable_private_oob_subnet` - (Optional) Switch to enable private oob subnet. Only supported for AWS, AWSGov and AWSChina providers. Valid values: true, false. Default value: false. Available as of provider version R2.18+.
 * `resource_group` - (Optional) The name of an existing resource group or a new resource group to be created for the Azure VNet.  A new resource group will be created if left blank. Only available for Azure, AzureGov and AzureChina providers. Available as of provider version R2.19+.
+* `extended_zone` - (Optional) Azure extended zone to create the VNet in, for example `perth`. `region` must be that zone's parent region. Only available for Azure, AzureGov and AzureChina. Changing this forces a new resource.
 * `enable_ipv6` - (Optional) To enable IPv6 CIDR in VPC. Only AWS, Azure, AzureGov, AWSGov and GCP are supported.
 * `vpc_ipv6_cidr` - (Optional) To configure IPv6 CIDR in Azure VPC or GCP VPC (ULA). On Azure, only Azure, AzureGov are supported. On AWS/AWSGov, the IPv6 CIDR is automatically assigned and this field is ignored. On GCP, the IPv6 CIDR is automatically assigned if not provided.
 * `ipv6_access_type` - (Optional) On GCP, to configure VPC Ipv6 access type: INTERNAL (ULA ipv6 address) or EXTERNAL (public ipv6 address)
