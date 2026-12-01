@@ -13,6 +13,20 @@ Tracks customer-impacting changes to Terraform environment (existing resources) 
 -> **NOTE:** This changelist assumes that customers have an existing Terraform configuration and is planning to upgrade their Controller (and subsequently must also update their Aviatrix Terraform provider version to the appropriate corresponding one).
 
 
+## R11.0.0
+### Resource Deprecations
+
+The following resources are removed:
+
+| Resource       | Action Required?           |
+|:--------------:|:--------------------------:|
+aviatrix_qos_class | **Yes**; QoS on Edge never reached GA. Remove the resource from your configuration and run `terraform state rm` before upgrading. |
+aviatrix_qos_policy_list | **Yes**; QoS on Edge never reached GA. Remove the resource from your configuration and run `terraform state rm` before upgrading. |
+aviatrix_sla_class | **Yes**; policy-based routing (IPSLA) on Edge never reached GA. Remove the resource from your configuration and run `terraform state rm` before upgrading. |
+aviatrix_link_hierarchy | **Yes**; policy-based routing (IPSLA) on Edge never reached GA. Remove the resource from your configuration and run `terraform state rm` before upgrading. |
+aviatrix_traffic_classifier | **Yes**; policy-based routing (IPSLA) on Edge never reached GA. Remove the resource from your configuration and run `terraform state rm` before upgrading. |
+
+
 ## R8.0.0 (8.0.0-1000.2432)
 **NOTICE:** Starting with this release, the Terraform provider will synchronize its version with the Aviatrix Controller version. This means the provider version has jumped from v3.2.2 to v8.0.0 to align with the Controller’s latest major version. This change makes it easier to determine which provider version is compatible with which Controller version.
 Moving forward, the provider will follow semantic versioning (major.minor.patch).
