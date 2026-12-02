@@ -9,9 +9,17 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 
 	"aviatrix.com/terraform-provider-aviatrix/goaviatrix"
 )
+
+// transparentInspectionEgressModes maps each egress_type value to the
+// controller egress mode it selects.
+var transparentInspectionEgressModes = map[string]string{
+	"egress":     goaviatrix.GatewayInsertionEgressModeEgressExact,
+	"dcf-egress": goaviatrix.GatewayInsertionEgressModeLocalEgress,
+}
 
 func resourceAviatrixSpokeGroupTransparentInspection() *schema.Resource {
 	return &schema.Resource{
@@ -37,11 +45,12 @@ func resourceAviatrixSpokeGroupTransparentInspection() *schema.Resource {
 				Description: "Set of private route table IDs to use for transparent inspection. If not set, the controller " +
 					"selects the VPC's private route tables.",
 			},
-			"egress": {
-				Type:        schema.TypeBool,
-				Optional:    true,
-				Default:     false,
-				Description: "Enable egress through the spoke gateways for transparent inspection. Valid values: true, false. Default value: false.",
+			"egress_type": {
+				Type:         schema.TypeString,
+				Optional:     true,
+				ValidateFunc: validation.StringInSlice([]string{"egress", "dcf-egress"}, false),
+				Description: "Type of egress through the spoke gateways for transparent inspection. " +
+					"Valid values: \"egress\", \"dcf-egress\". If not set, egress is not enabled.",
 			},
 		},
 	}
@@ -67,15 +76,26 @@ func getSpokeGroupTransparentInspectionVpcID(ctx context.Context, client *goavia
 }
 
 func buildSpokeGroupTransparentInspectionConfig(d *schema.ResourceData, vpcID string) *goaviatrix.GatewayInsertionVpcConfig {
-	egressMode := goaviatrix.GatewayInsertionEgressModeNonEgress
-	if getBool(d, "egress") {
-		egressMode = goaviatrix.GatewayInsertionEgressModeLocalEgress
+	egressMode, ok := transparentInspectionEgressModes[getString(d, "egress_type")]
+	if !ok {
+		egressMode = goaviatrix.GatewayInsertionEgressModeNonEgress
 	}
 	return &goaviatrix.GatewayInsertionVpcConfig{
 		VpcID:       vpcID,
 		RouteTables: getStringSet(d, "route_tables"),
 		EgressMode:  egressMode,
 	}
+}
+
+// transparentInspectionEgressType returns the egress_type value for a controller
+// egress mode, or "" when the mode has no egress_type value.
+func transparentInspectionEgressType(egressMode string) string {
+	for egressType, mode := range transparentInspectionEgressModes {
+		if mode == egressMode {
+			return egressType
+		}
+	}
+	return ""
 }
 
 func resourceAviatrixSpokeGroupTransparentInspectionCreate(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
@@ -123,8 +143,7 @@ func resourceAviatrixSpokeGroupTransparentInspectionRead(ctx context.Context, d 
 	if len(getStringSet(d, "route_tables")) != 0 {
 		mustSet(d, "route_tables", status.RouteTableConfig)
 	}
-	mustSet(d, "egress",
-		status.InsertionMode != "" && status.InsertionMode != goaviatrix.GatewayInsertionEgressModeNonEgress)
+	mustSet(d, "egress_type", transparentInspectionEgressType(status.InsertionMode))
 	return nil
 }
 
@@ -132,7 +151,7 @@ func resourceAviatrixSpokeGroupTransparentInspectionUpdate(ctx context.Context, 
 	client := mustClient(meta)
 	groupUUID := d.Id()
 
-	if d.HasChanges("route_tables", "egress") {
+	if d.HasChanges("route_tables", "egress_type") {
 		vpcID, err := getSpokeGroupTransparentInspectionVpcID(ctx, client, groupUUID)
 		if err != nil {
 			return diag.FromErr(err)

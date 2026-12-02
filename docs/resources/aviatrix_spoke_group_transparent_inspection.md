@@ -37,7 +37,7 @@ resource "aviatrix_spoke_instance" "aws_spoke" {
 resource "aviatrix_spoke_group_transparent_inspection" "aws_spoke_group" {
   group_uuid   = aviatrix_spoke_group.aws_spoke_group.group_uuid
   route_tables = ["rtb-0a1b2c3d4e5f67890"]
-  egress       = true
+  egress_type  = "egress"
 
   depends_on = [aviatrix_spoke_instance.aws_spoke]
 }
@@ -54,7 +54,7 @@ The following arguments are supported:
 ### Optional
 
 * `route_tables` - (Optional) Set of private route table IDs to use for transparent inspection. If not set, the controller selects the VPC's private route tables.
-* `egress` - (Optional) Enable egress through the spoke gateways for transparent inspection. Valid values: true, false. Default value: false.
+* `egress_type` - (Optional) Type of egress through the spoke gateways for transparent inspection. Valid values: "egress", "dcf-egress". If not set, egress is not enabled.
 
 ## Import
 

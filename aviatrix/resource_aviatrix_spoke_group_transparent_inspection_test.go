@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -96,6 +97,59 @@ func TestSpokeGroupTransparentInspectionEnabled(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 			assert.Equal(t, tt.wantCalls, *calls)
+		})
+	}
+}
+
+func TestBuildSpokeGroupTransparentInspectionConfigEgressMode(t *testing.T) {
+	tests := []struct {
+		name       string
+		raw        map[string]any
+		wantEgress string
+	}{
+		{
+			name:       "egress_type unset",
+			raw:        map[string]any{},
+			wantEgress: goaviatrix.GatewayInsertionEgressModeNonEgress,
+		},
+		{
+			name:       "egress",
+			raw:        map[string]any{"egress_type": "egress"},
+			wantEgress: goaviatrix.GatewayInsertionEgressModeEgressExact,
+		},
+		{
+			name:       "dcf-egress",
+			raw:        map[string]any{"egress_type": "dcf-egress"},
+			wantEgress: goaviatrix.GatewayInsertionEgressModeLocalEgress,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := map[string]any{"group_uuid": "group-1"}
+			for k, v := range tt.raw {
+				raw[k] = v
+			}
+			d := schema.TestResourceDataRaw(t, resourceAviatrixSpokeGroupTransparentInspection().Schema, raw)
+
+			config := buildSpokeGroupTransparentInspectionConfig(d, "vpc-1")
+			assert.Equal(t, tt.wantEgress, config.EgressMode)
+		})
+	}
+}
+
+func TestTransparentInspectionEgressType(t *testing.T) {
+	tests := []struct {
+		insertionMode string
+		want          string
+	}{
+		{insertionMode: "", want: ""},
+		{insertionMode: goaviatrix.GatewayInsertionEgressModeNonEgress, want: ""},
+		{insertionMode: goaviatrix.GatewayInsertionEgressModeEgressExact, want: "egress"},
+		{insertionMode: goaviatrix.GatewayInsertionEgressModeLocalEgress, want: "dcf-egress"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.insertionMode, func(t *testing.T) {
+			assert.Equal(t, tt.want, transparentInspectionEgressType(tt.insertionMode))
 		})
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 const (
 	GatewayInsertionEgressModeNonEgress   = "non-egress"
+	GatewayInsertionEgressModeEgressExact = "egress-exact"
 	GatewayInsertionEgressModeLocalEgress = "local-egress"
 )
 
