@@ -59,6 +59,14 @@ func spokeInstanceOptionalBasicSchema() map[string]*schema.Schema {
 			Description: "Availability Zone. Required for GCP (4); use the GCP zone format, for example, 'us-east1-b'. " +
 				"For Azure (8), Azure GOV (32) and Azure CHINA (2048), must be in the form 'az-n', for example, 'az-2'.",
 		},
+		"extended_zone": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Computed: true,
+			ForceNew: true,
+			Description: "Azure Extended Zone, for example 'perth'. Only available for Azure (8), Azure GOV (32) and Azure CHINA (2048). " +
+				"If omitted, a non-first instance inherits the extended zone of the group's first instance.",
+		},
 		"allocate_new_eip": {
 			Type:        schema.TypeBool,
 			Optional:    true,

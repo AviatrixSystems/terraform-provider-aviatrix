@@ -94,6 +94,58 @@ func TestConfigureSpokeInstanceEIP(t *testing.T) {
 	}
 }
 
+func TestSpokeInstanceExtendedZone(t *testing.T) {
+	tests := []struct {
+		name         string
+		cloudType    int
+		extendedZone string
+		expectErr    bool
+	}{
+		{
+			name:      "Azure without extended zone",
+			cloudType: goaviatrix.Azure,
+		},
+		{
+			name:         "Azure with extended zone",
+			cloudType:    goaviatrix.Azure,
+			extendedZone: "perth",
+		},
+		{
+			name:         "AWS with extended zone is rejected",
+			cloudType:    goaviatrix.AWS,
+			extendedZone: "perth",
+			expectErr:    true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := map[string]any{
+				"group_uuid": "group-uuid",
+				"subnet":     "10.99.3.0/24",
+				"gw_size":    "Standard_B2ms",
+			}
+			if tt.extendedZone != "" {
+				raw["extended_zone"] = tt.extendedZone
+			}
+			d := schema.TestResourceDataRaw(t, resourceAviatrixSpokeInstance().Schema, raw)
+
+			err := validateSpokeInstanceConfiguration(d, tt.cloudType, "Australia East", false)
+
+			if tt.expectErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "extended_zone")
+				return
+			}
+			require.NoError(t, err)
+
+			spokeGateway, err := buildSpokeVpcFromResourceData(d, &goaviatrix.GatewayGroup{CloudType: tt.cloudType})
+			require.NoError(t, err)
+			assert.Equal(t, tt.extendedZone, spokeGateway.ExtendedZone)
+		})
+	}
+}
+
 func TestSetSpokeAzureBgpLanState(t *testing.T) {
 	primaryIPs := []string{"10.1.2.4", "10.1.2.12"}
 

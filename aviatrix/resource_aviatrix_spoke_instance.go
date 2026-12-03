@@ -84,6 +84,7 @@ func buildSpokeVpcFromResourceData(d *schema.ResourceData, gatewayGroup *goaviat
 		Subnet:                getString(d, "subnet"),
 		VpcSize:               getString(d, "gw_size"),
 		Zone:                  getString(d, "zone"),
+		ExtendedZone:          getString(d, "extended_zone"),
 		SingleAzHa:            "enabled",
 		EnableSpotInstance:    getBool(d, "enable_spot_instance"),
 		SpotPrice:             getString(d, "spot_price"),
@@ -247,6 +248,9 @@ func validateSpokeInstanceConfiguration(d *schema.ResourceData, cloudType int, v
 		if _, errs := validateGCPZone(zone, "zone"); len(errs) > 0 {
 			return errs[0]
 		}
+	}
+	if getString(d, "extended_zone") != "" && !goaviatrix.IsCloudType(cloudType, goaviatrix.AzureArmRelatedCloudTypes) {
+		return fmt.Errorf("'extended_zone' is only valid for Azure (8), AzureGov (32) and AzureChina (2048)")
 	}
 
 	// Monitor Gateway Subnets Validation
@@ -717,6 +721,11 @@ func resourceAviatrixSpokeInstanceRead(ctx context.Context, d *schema.ResourceDa
 		_, zoneIsSet := d.GetOk("zone")
 		if (isImport || zoneIsSet) && gateway.GatewayZone != "AvailabilitySet" {
 			mustSet(d, "zone", "az-"+gateway.GatewayZone)
+		}
+		// Older controllers do not return extended_zone; keep the configured value
+		// rather than clearing it and forcing a replacement.
+		if gateway.ExtendedZone != "" {
+			mustSet(d, "extended_zone", gateway.ExtendedZone)
 		}
 	}
 

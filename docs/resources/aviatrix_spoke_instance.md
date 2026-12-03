@@ -321,6 +321,7 @@ The following arguments are supported:
 * `subnet` - (Optional) Public Subnet CIDR for the gateway. Required for CSP spoke instances (AWS, Azure, GCP, OCI), not applicable for Edge.
 * `gw_size` - (Optional) Size of the gateway instance. Required for CSP spoke instances, not applicable for Edge.
 * `zone` - (Optional) Availability Zone. Only available for Azure (8), Azure GOV (32) and Azure China (2048). Must be in the form 'az-n', for example, 'az-2'.
+* `extended_zone` - (Optional) Azure Extended Zone, for example 'perth'. Only available for Azure (8), Azure GOV (32) and Azure China (2048). The group's VNet must be in that extended zone. If omitted, a non-first instance inherits the extended zone of the group's first instance. Changing this forces a new resource.
 * `allocate_new_eip` - (Optional) If false, reuse an idle address in Elastic IP pool for this gateway. Otherwise, allocate a new Elastic IP and use it for this gateway. Default: true.
 * `eip` - (Optional) Elastic IP address. Required when `allocate_new_eip` is false.
 * `single_az_ha` - (Optional) Enable single AZ HA for the spoke gateway. Default: true.

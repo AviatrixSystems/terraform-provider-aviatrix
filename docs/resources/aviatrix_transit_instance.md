@@ -327,6 +327,7 @@ The following arguments are supported:
 ### Optional - Azure Specific
 
 * `zone` - (Optional) Availability Zone. Must be in the form 'az-n', for example, 'az-2'. If omitted, the gateway is deployed in an availability set.
+* `extended_zone` - (Optional) Azure Extended Zone, for example 'perth'. The group's VNet must be in that extended zone. If omitted, a non-first instance inherits the extended zone of the group's first instance. Changing this forces a new resource.
 * `azure_eip_name_resource_group` - (Optional) The name of the public IP address and its resource group in Azure.
 
 ### Optional - OCI Specific

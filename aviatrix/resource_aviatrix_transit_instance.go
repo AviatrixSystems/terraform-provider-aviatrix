@@ -366,6 +366,12 @@ func validateAndConfigureBasicSettings(d *schema.ResourceData, gateway *goaviatr
 		}
 	}
 
+	extendedZone := getString(d, "extended_zone")
+	if extendedZone != "" && !isAzure {
+		return diag.Errorf("attribute 'extended_zone' is only for use with Azure (8), Azure GOV (32) and Azure CHINA (2048)")
+	}
+	gateway.ExtendedZone = extendedZone
+
 	return nil
 }
 
@@ -930,6 +936,11 @@ func resourceAviatrixTransitInstanceRead(ctx context.Context, d *schema.Resource
 	if _, zoneIsSet := d.GetOk("zone"); goaviatrix.IsCloudType(gw.CloudType, goaviatrix.AzureArmRelatedCloudTypes) && (isImport || zoneIsSet) &&
 		gw.GatewayZone != "AvailabilitySet" {
 		mustSet(d, "zone", "az-"+gw.GatewayZone)
+	}
+	// Older controllers do not return extended_zone; keep the configured value
+	// rather than clearing it and forcing a replacement.
+	if gw.ExtendedZone != "" {
+		mustSet(d, "extended_zone", gw.ExtendedZone)
 	}
 	// Zone for GCP
 	if goaviatrix.IsCloudType(gw.CloudType, goaviatrix.GCPRelatedCloudTypes) {

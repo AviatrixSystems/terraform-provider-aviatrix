@@ -242,3 +242,53 @@ func TestValidateAndConfigureBasicSettingsZone(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateAndConfigureBasicSettingsExtendedZone(t *testing.T) {
+	tests := []struct {
+		name         string
+		cloudType    int
+		extendedZone string
+		expectErr    bool
+	}{
+		{
+			name:      "Azure without extended zone",
+			cloudType: goaviatrix.Azure,
+		},
+		{
+			name:         "Azure with extended zone",
+			cloudType:    goaviatrix.Azure,
+			extendedZone: "perth",
+		},
+		{
+			name:         "Azure GOV with extended zone",
+			cloudType:    goaviatrix.AzureGov,
+			extendedZone: "perth",
+		},
+		{
+			name:         "AWS with extended zone is rejected",
+			cloudType:    goaviatrix.AWS,
+			extendedZone: "perth",
+			expectErr:    true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := map[string]any{"subnet": "10.99.3.0/24"}
+			if tt.extendedZone != "" {
+				raw["extended_zone"] = tt.extendedZone
+			}
+			d := schema.TestResourceDataRaw(t, resourceAviatrixTransitInstance().Schema, raw)
+			gateway := &goaviatrix.TransitVpc{CloudType: tt.cloudType, Subnet: getString(d, "subnet")}
+
+			diags := validateAndConfigureBasicSettings(d, gateway, tt.cloudType)
+
+			if tt.expectErr {
+				assert.True(t, diags.HasError())
+				return
+			}
+			assert.False(t, diags.HasError())
+			assert.Equal(t, tt.extendedZone, gateway.ExtendedZone)
+		})
+	}
+}

@@ -314,6 +314,14 @@ func transitInstanceOptionalAzureSchema() map[string]*schema.Schema {
 				"Optional for Azure (8), Azure GOV (32) and Azure CHINA (2048); must be in the form 'az-n', for example, 'az-2'. " +
 				"If omitted on Azure, the gateway is deployed in an availability set.",
 		},
+		"extended_zone": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Computed: true,
+			ForceNew: true,
+			Description: "Azure Extended Zone, for example 'perth'. Only available for Azure (8), Azure GOV (32) and Azure CHINA (2048). " +
+				"If omitted, a non-first instance inherits the extended zone of the group's first instance.",
+		},
 		"azure_eip_name_resource_group": {
 			Type:         schema.TypeString,
 			Optional:     true,
