@@ -234,6 +234,7 @@ In addition to all arguments above, the following attributes are exported:
 
 * `group_uuid` - Gateway group UUID.
 * `gw_uuid_list` - List of gateway UUIDs in the group.
+* `primary_gw_name` - Name of the group's current primary gateway. Empty until the group has an instance; updated on refresh. To use it in the same apply that creates the instances, read it from the `aviatrix_gateway_group` data source instead.
 * `vpc_uuid` - VPC UUID.
 * `vendor_name` - Cloud vendor name (e.g., "AWS", "GCP", "Azure").
 * `explicitly_created` - Indicates if the group was explicitly created.

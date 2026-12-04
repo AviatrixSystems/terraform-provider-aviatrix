@@ -904,6 +904,7 @@ func resourceAviatrixSpokeGroupRead(ctx context.Context, d *schema.ResourceData,
 
 	// Computed attributes
 	mustSet(d, "gw_uuid_list", spokeGroup.GwUUIDList)
+	mustSet(d, "primary_gw_name", spokeGroup.PrimaryGatewayName)
 	mustSet(d, "vpc_uuid", spokeGroup.VpcUUID)
 	mustSet(d, "vendor_name", spokeGroup.VendorName)
 

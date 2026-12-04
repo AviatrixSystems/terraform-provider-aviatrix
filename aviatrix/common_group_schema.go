@@ -97,6 +97,11 @@ func GroupComputedSchema() map[string]*schema.Schema {
 			Elem:        &schema.Schema{Type: schema.TypeString},
 			Description: "List of gateway UUIDs in the group.",
 		},
+		"primary_gw_name": {
+			Type:        schema.TypeString,
+			Computed:    true,
+			Description: "Name of the group's current primary gateway. Empty until the group has an instance.",
+		},
 		"vpc_uuid": {
 			Type:        schema.TypeString,
 			Computed:    true,

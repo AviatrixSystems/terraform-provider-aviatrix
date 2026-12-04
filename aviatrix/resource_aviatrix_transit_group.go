@@ -924,6 +924,7 @@ func resourceAviatrixTransitGroupRead(ctx context.Context, d *schema.ResourceDat
 
 	// Computed attributes
 	mustSet(d, "gw_uuid_list", transitGroup.GwUUIDList)
+	mustSet(d, "primary_gw_name", transitGroup.PrimaryGatewayName)
 	mustSet(d, "vpc_uuid", transitGroup.VpcUUID)
 	mustSet(d, "vendor_name", transitGroup.VendorName)
 
