@@ -16,7 +16,28 @@ type KubernetesCluster struct {
 	// derives it from the intra-cluster cluster list and rejects a request that
 	// carries it, so nothing may assign it on the way out; omitempty keeps the
 	// zero value off the wire.
-	IntraClusterInspectionEnabled bool `json:"intra_cluster_inspection_enabled,omitempty"`
+	IntraClusterInspectionEnabled bool     `json:"intra_cluster_inspection_enabled,omitempty"`
+	OverlayTunnelEnabled          bool     `json:"overlay_tunnel_enabled,omitempty"`
+	PodCidrRangesIPv4             []string `json:"pod_cidr_ranges_ipv4,omitempty"`
+	// GatewayVip is the overlay_tunnel_gateway_vip attribute. The controller API
+	// calls it gateway_vip.
+	GatewayVip string `json:"gateway_vip,omitempty"`
+	// OverlayTunnelExcludedNamespaces is a pointer so that an empty list can be
+	// sent. The controller tells an absent list ("use the kube-system default")
+	// apart from an empty one ("exclude nothing"), and with a plain []string plus
+	// omitempty the two would be indistinguishable on the wire.
+	OverlayTunnelExcludedNamespaces *[]string `json:"overlay_tunnel_excluded_namespaces,omitempty"`
+	// OverlayTunnelGenevePort is omitted when 0, which the controller reads as its
+	// default, 6081. A PUT without it restores that default.
+	OverlayTunnelGenevePort int `json:"overlay_tunnel_geneve_port,omitempty"`
+	// OverlayTunnelSkipCidrs needs no pointer: the controller reads an absent
+	// list and an empty one alike, as no skip CIDRs, so a PUT without it clears
+	// the list.
+	OverlayTunnelSkipCidrs []string `json:"overlay_tunnel_skip_cidrs,omitempty"`
+	// NodeAgentNamespace is the overlay_tunnel_node_agent_namespace attribute.
+	// It is omitted when empty, which the controller reads as its default,
+	// avx-system. A PUT without it restores that default.
+	NodeAgentNamespace string `json:"node_agent_namespace,omitempty"`
 }
 
 type KubernetesCredential struct {
@@ -38,6 +59,8 @@ type ClusterResource struct {
 	NetworkMode  string `json:"network_mode"`
 	EntraIDAuthn bool   `json:"entra_id_authn"`
 	Tags         []Tag  `json:"tags,omitempty"`
+
+	PodCidrRangesIPv4 []string `json:"pod_cidr_ranges_ipv4,omitempty"`
 }
 
 type Tag struct {

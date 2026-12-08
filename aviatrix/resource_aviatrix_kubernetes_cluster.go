@@ -2,6 +2,8 @@ package aviatrix
 
 import (
 	"context"
+	"fmt"
+	"net/netip"
 	"regexp"
 	"strings"
 
@@ -14,6 +16,10 @@ import (
 )
 
 var clusterTagValueRegex = regexp.MustCompile(`^[\w\s_.:/=+@-]{0,128}$`)
+
+// dns1123LabelRegex matches a Kubernetes namespace name, a DNS-1123 label, as
+// the controller does. The length limit is checked separately.
+var dns1123LabelRegex = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 func resourceAviatrixKubernetesCluster() *schema.Resource {
 	return &schema.Resource{
@@ -73,6 +79,63 @@ func resourceAviatrixKubernetesCluster() *schema.Resource {
 				Computed: true,
 				Description: "Whether intra-cluster (east-west) traffic inspection is orchestrated for this cluster. " +
 					"The controller derives it from the intra-cluster cluster list, which is managed outside this resource.",
+			},
+			"overlay_tunnel_enabled": {
+				Type:        schema.TypeBool,
+				Optional:    true,
+				Description: "Whether overlay tunnel is enabled for the cluster.",
+			},
+			"pod_cidr_ranges_ipv4": {
+				Type:     schema.TypeList,
+				Optional: true,
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
+				Description: "List of pod CIDR ranges (IPv4) for the cluster. Set at top level for managed clusters, or inside cluster_details for custom clusters.",
+			},
+			"overlay_tunnel_gateway_vip": {
+				Type:     schema.TypeString,
+				Optional: true,
+				// The controller rejects a non-IPv4 value, so validating here
+				// surfaces the mistake at plan time rather than on apply.
+				ValidateFunc: validation.IsIPv4Address,
+				Description:  "Virtual IPv4 address that the cluster's worker nodes send overlay tunnel traffic to. Spoke gateways accept tunneled traffic addressed to it, so failover follows the controller's routes without reconfiguring the nodes. Defaults to the controller's default, 192.0.2.1, when omitted. Only used when overlay_tunnel_enabled is true.",
+			},
+			excludedNamespacesKey: {
+				Type:     schema.TypeList,
+				Optional: true,
+				Elem: &schema.Schema{
+					Type: schema.TypeString,
+				},
+				Description: "Namespaces whose pods are excluded from the overlay tunnel. Must match the node agent's --exclude-namespaces: if the two disagree, those pods send untunneled but receive tunneled traffic, which breaks connections through the gateway. Defaults to kube-system when omitted; set an empty list to exclude nothing. Only used when overlay_tunnel_enabled is true.",
+			},
+			"overlay_tunnel_geneve_port": {
+				Type:     schema.TypeInt,
+				Optional: true,
+				// The controller rejects a port outside this range, so validating
+				// here surfaces the mistake at plan time rather than on apply.
+				ValidateFunc: validation.IsPortNumber,
+				Description:  "UDP port on which the cluster's node agents accept overlay tunnel traffic. The spoke gateways send their tunnel traffic to the nodes on this port, but always receive on 6081. Defaults to 6081, the standard GENEVE port, when omitted. Only used when overlay_tunnel_enabled is true.",
+			},
+			"overlay_tunnel_skip_cidrs": {
+				Type:     schema.TypeList,
+				Optional: true,
+				Elem: &schema.Schema{
+					Type:         schema.TypeString,
+					ValidateFunc: validateOverlayTunnelSkipCidr,
+				},
+				Description: "IPv4 CIDRs, like the service CIDR, that the cluster's pods reach without the overlay tunnel. A bare address is a /32. The node agents already skip the pod CIDRs and the CIDRs of the cluster's VPC, which need not be listed. Only used when overlay_tunnel_enabled is true.",
+			},
+			"overlay_tunnel_node_agent_namespace": {
+				Type:     schema.TypeString,
+				Optional: true,
+				// The controller rejects a name that is not a DNS-1123 label, so
+				// validating here surfaces the mistake at plan time rather than on apply.
+				ValidateFunc: validation.All(
+					validation.StringLenBetween(1, 63),
+					validation.StringMatch(dns1123LabelRegex, "must be a valid Kubernetes namespace name"),
+				),
+				Description: "Namespace the cluster's node agents run in, where the controller writes their configuration. Defaults to avx-system when omitted.",
 			},
 			"cluster_details": {
 				Type:        schema.TypeList,
@@ -142,6 +205,14 @@ func resourceAviatrixKubernetesCluster() *schema.Resource {
 							Optional:    true,
 							Description: "Compartment id if the cluster is deployed in OCI.",
 						},
+						"pod_cidr_ranges_ipv4": {
+							Type:     schema.TypeList,
+							Optional: true,
+							Elem: &schema.Schema{
+								Type: schema.TypeString,
+							},
+							Description: "List of pod CIDR ranges (IPv4) for the cluster.",
+						},
 						"tags": {
 							Type:     schema.TypeMap,
 							Optional: true,
@@ -178,8 +249,21 @@ func marshalKubernetesClusterInput(d *schema.ResourceData) (*goaviatrix.Kubernet
 		},
 		// intra_cluster_inspection_enabled is read-only and never sent: the
 		// controller rejects a request carrying it.
-		GatewayTunnelEnabled: getBool(d, "gateway_tunnel_enabled"),
+		GatewayTunnelEnabled:    getBool(d, "gateway_tunnel_enabled"),
+		OverlayTunnelEnabled:    getBool(d, "overlay_tunnel_enabled"),
+		GatewayVip:              getString(d, "overlay_tunnel_gateway_vip"),
+		OverlayTunnelGenevePort: getInt(d, "overlay_tunnel_geneve_port"),
+		OverlayTunnelSkipCidrs:  getStringList(d, "overlay_tunnel_skip_cidrs"),
+		NodeAgentNamespace:      getString(d, "overlay_tunnel_node_agent_namespace"),
 	}
+	if podCidrRanges, ok := d.GetOk("pod_cidr_ranges_ipv4"); ok {
+		for _, v := range mustSlice(podCidrRanges) {
+			kubernetesCluster.PodCidrRangesIPv4 = append(kubernetesCluster.PodCidrRangesIPv4, mustString(v))
+		}
+	}
+
+	kubernetesCluster.OverlayTunnelExcludedNamespaces = overlayTunnelExcludedNamespaces(
+		d.GetRawConfig(), getStringList(d, excludedNamespacesKey))
 
 	if clusterDetails, ok := d.GetOk("cluster_details"); ok {
 		clusterDetailsMap := mustMap(mustSlice(clusterDetails)[0])
@@ -201,6 +285,11 @@ func marshalKubernetesClusterInput(d *schema.ResourceData) (*goaviatrix.Kubernet
 		if compartment, ok := clusterDetailsMap["compartment"]; ok {
 			resource.Compartment = mustString(compartment)
 		}
+		if podCidrRanges, ok := clusterDetailsMap["pod_cidr_ranges_ipv4"]; ok {
+			for _, v := range mustSlice(podCidrRanges) {
+				resource.PodCidrRangesIPv4 = append(resource.PodCidrRangesIPv4, mustString(v))
+			}
+		}
 		if tags, ok := clusterDetailsMap["tags"].(map[string]any); ok {
 			for key, value := range tags {
 				resource.Tags = append(resource.Tags, goaviatrix.Tag{
@@ -213,6 +302,52 @@ func marshalKubernetesClusterInput(d *schema.ResourceData) (*goaviatrix.Kubernet
 	}
 
 	return kubernetesCluster, nil
+}
+
+// excludedNamespacesKey is the overlay_tunnel_excluded_namespaces attribute name,
+// shared by the schema, the marshalling and its test.
+const excludedNamespacesKey = "overlay_tunnel_excluded_namespaces"
+
+// validateOverlayTunnelSkipCidr accepts what the controller accepts for an
+// overlay_tunnel_skip_cidrs entry: an IPv4 CIDR, host bits allowed, or a bare
+// IPv4 address, which is a /32.
+func validateOverlayTunnelSkipCidr(i any, k string) ([]string, []error) {
+	v, ok := i.(string)
+	if !ok {
+		return nil, []error{fmt.Errorf("expected type of %q to be string", k)}
+	}
+	if prefix, err := netip.ParsePrefix(v); err == nil && prefix.Addr().Is4() {
+		return nil, nil
+	}
+	if addr, err := netip.ParseAddr(v); err == nil && addr.Is4() {
+		return nil, nil
+	}
+	return nil, []error{fmt.Errorf("expected %s to contain an IPv4 CIDR or address, got: %q", k, v)}
+}
+
+// overlayTunnelExcludedNamespaces decides what to send for
+// overlay_tunnel_excluded_namespaces: nil when the attribute is absent from the
+// configuration, otherwise the configured list, empty or not.
+//
+// The controller reads an absent list as "apply the kube-system default" and an
+// empty one as "exclude nothing", so the two must not be conflated. That rules out
+// d.GetOk, which reports an empty list as unset, hence reading the raw config
+// here. It is also why the field on the request is a pointer.
+//
+// rawConfig is null on any path that has no configuration to consult — during a
+// unit test, and for a data source or import — and go-cty panics rather than
+// returning a null attribute if GetAttr is called on it, so that case is checked
+// first. Nothing to consult means nothing to send.
+func overlayTunnelExcludedNamespaces(rawConfig cty.Value, configured []string) *[]string {
+	if rawConfig.IsNull() || rawConfig.GetAttr(excludedNamespacesKey).IsNull() {
+		return nil
+	}
+	if configured == nil {
+		// getStringList yields nil for an empty list; send [] so the controller
+		// sees "exclude nothing" rather than "not configured".
+		configured = []string{}
+	}
+	return &configured
 }
 
 func resourceAviatrixKubernetesClusterCreate(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
@@ -241,6 +376,17 @@ func resourceAviatrixKubernetesClusterRead(ctx context.Context, d *schema.Resour
 	mustSet(d, "cluster_id", kubernetesCluster.ClusterID)
 	mustSet(d, "gateway_tunnel_enabled", kubernetesCluster.GatewayTunnelEnabled)
 	mustSet(d, "intra_cluster_inspection_active", kubernetesCluster.IntraClusterInspectionEnabled)
+	mustSet(d, "overlay_tunnel_enabled", kubernetesCluster.OverlayTunnelEnabled)
+	if len(kubernetesCluster.PodCidrRangesIPv4) > 0 {
+		mustSet(d, "pod_cidr_ranges_ipv4", kubernetesCluster.PodCidrRangesIPv4)
+	}
+	mustSet(d, "overlay_tunnel_gateway_vip", kubernetesCluster.GatewayVip)
+	if kubernetesCluster.OverlayTunnelExcludedNamespaces != nil {
+		mustSet(d, excludedNamespacesKey, *kubernetesCluster.OverlayTunnelExcludedNamespaces)
+	}
+	mustSet(d, "overlay_tunnel_geneve_port", kubernetesCluster.OverlayTunnelGenevePort)
+	mustSet(d, "overlay_tunnel_skip_cidrs", kubernetesCluster.OverlayTunnelSkipCidrs)
+	mustSet(d, "overlay_tunnel_node_agent_namespace", kubernetesCluster.NodeAgentNamespace)
 	if kubernetesCluster.Credential != nil {
 		credential := kubernetesCluster.Credential
 		mustSet(d, "use_csp_credentials", credential.UseCspCredentials)
@@ -264,6 +410,9 @@ func resourceAviatrixKubernetesClusterRead(ctx context.Context, d *schema.Resour
 		}
 		if len(resource.Compartment) > 0 {
 			details["compartment"] = resource.Compartment
+		}
+		if len(resource.PodCidrRangesIPv4) > 0 {
+			details["pod_cidr_ranges_ipv4"] = resource.PodCidrRangesIPv4
 		}
 		if len(resource.Tags) > 0 {
 			tags := make(map[string]any)
