@@ -640,6 +640,12 @@ func resourceAviatrixDCFRulesetRead(ctx context.Context, d *schema.ResourceData,
 	if err := d.Set("rules", policies); err != nil {
 		return diag.Errorf("failed to set rules during DCF Ruleset read: %s", err)
 	}
+	if err := d.Set("attach_to", policyList.AttachTo); err != nil {
+		return diag.Errorf("failed to set attach_to during DCF Ruleset read: %s", err)
+	}
+	if err := d.Set("system_resource", policyList.SystemResource); err != nil {
+		return diag.Errorf("failed to set system_resource during DCF Ruleset read: %s", err)
+	}
 	if policyList.ScopeConfig == nil || len(policyList.ScopeConfig.ScopeUUIDs) == 0 {
 		mustSet(d, "scope_config", []any{})
 	} else {

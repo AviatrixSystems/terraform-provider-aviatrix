@@ -305,6 +305,7 @@ go_test(
         "resource_aviatrix_dcf_mitm_ca_selection_test.go",
         "resource_aviatrix_dcf_mitm_ca_test.go",
         "resource_aviatrix_dcf_policy_group_test.go",
+        "resource_aviatrix_dcf_policy_read_test.go",
         "resource_aviatrix_dcf_policy_scope_test.go",
         "resource_aviatrix_dcf_root_policy_scope_test.go",
         "resource_aviatrix_dcf_ruleset_test.go",

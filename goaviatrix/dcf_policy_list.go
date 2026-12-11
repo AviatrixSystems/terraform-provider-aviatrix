@@ -46,18 +46,7 @@ type DCFPortRange struct {
 
 func (c *Client) CreateDCFPolicyList(ctx context.Context, policyList *DCFPolicyList) (string, error) {
 	endpoint := "microseg/policy-list3"
-	policyList.Metadata = map[string]interface{}{
-		"terraform": map[string]string{
-			"resource_type": "terraform-policy-list",
-		},
-	}
-	for i := range policyList.Policies {
-		policyList.Policies[i].Metadata = map[string]interface{}{
-			"terraform": map[string]string{
-				"resource_type": "terraform-policy",
-			},
-		}
-	}
+	setTerraformPolicyListMetadata(policyList)
 	var data DCFPolicyList
 	err := c.PostAPIContext25(ctx, &data, endpoint, policyList)
 	if err != nil {
@@ -73,6 +62,9 @@ func (c *Client) GetDCFPolicyList(ctx context.Context, uuid string) (*DCFPolicyL
 	var policyList DCFPolicyList
 	err := c.GetAPIContext25(ctx, &policyList, endpoint, nil)
 	if err != nil {
+		if isDCFPolicyListOrBlockNotFound(err) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 
@@ -81,7 +73,25 @@ func (c *Client) GetDCFPolicyList(ctx context.Context, uuid string) (*DCFPolicyL
 
 func (c *Client) UpdateDCFPolicyList(ctx context.Context, policyList *DCFPolicyList) error {
 	endpoint := fmt.Sprintf("microseg/policy-list3/%s", policyList.UUID)
+	setTerraformPolicyListMetadata(policyList)
 	return c.PutAPIContext25(ctx, endpoint, policyList)
+}
+
+// setTerraformPolicyListMetadata marks the policy list and its policies as managed by Terraform.
+// It has to be sent on every write because the controller replaces the stored metadata.
+func setTerraformPolicyListMetadata(policyList *DCFPolicyList) {
+	policyList.Metadata = map[string]interface{}{
+		"terraform": map[string]string{
+			"resource_type": "terraform-policy-list",
+		},
+	}
+	for i := range policyList.Policies {
+		policyList.Policies[i].Metadata = map[string]interface{}{
+			"terraform": map[string]string{
+				"resource_type": "terraform-policy",
+			},
+		}
+	}
 }
 
 func (c *Client) DeleteDCFPolicyList(ctx context.Context, uuid string) error {

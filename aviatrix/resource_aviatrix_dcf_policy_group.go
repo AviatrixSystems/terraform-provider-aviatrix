@@ -283,7 +283,7 @@ func resourceAviatrixDCFPolicyGroupCreate(ctx context.Context, d *schema.Resourc
 
 	d.SetId(uuid)
 
-	return nil
+	return resourceAviatrixDCFPolicyGroupRead(ctx, d, meta)
 }
 
 //nolint:cyclop,funlen
@@ -317,46 +317,38 @@ func resourceAviatrixDCFPolicyGroupRead(ctx context.Context, d *schema.ResourceD
 			"scope_uuids": policyBlock.ScopeConfig.ScopeUUIDs,
 		}})
 	}
-	policyLists, ok := d.Get("ruleset_reference").(*schema.Set)
-	if !ok {
-		return diag.Errorf("ruleset_reference must be of type *schema.Set")
-	}
-	policyBlocks, ok := d.Get("policy_group_reference").(*schema.Set)
-	if !ok {
-		return diag.Errorf("policy_group_reference must be of type *schema.Set")
-	}
-	policyAttachmentPoints, ok := d.Get("attachment_point").(*schema.Set)
-	if !ok {
-		return diag.Errorf("attachment_point must be of type *schema.Set")
-	}
+	policyLists := []map[string]any{}
+	policyBlocks := []map[string]any{}
+	policyAttachmentPoints := []map[string]any{}
 	for _, subPolicy := range policyBlock.SubPolicies {
-		if subPolicy.List != "" {
-			policyLists.Add(map[string]any{
+		switch {
+		case subPolicy.List != "":
+			policyLists = append(policyLists, map[string]any{
 				"priority":    subPolicy.Priority,
 				"target_uuid": subPolicy.List,
 			})
-			if err := d.Set("ruleset_reference", policyLists); err != nil {
-				return diag.Errorf("failed to set ruleset_reference during DCF Ruleset read: %s", err)
-			}
-		} else if subPolicy.Block != "" {
-			policyBlocks.Add(map[string]any{
+		case subPolicy.Block != "":
+			policyBlocks = append(policyBlocks, map[string]any{
 				"priority":    subPolicy.Priority,
 				"target_uuid": subPolicy.Block,
 			})
-			if err := d.Set("policy_group_reference", policyBlocks); err != nil {
-				return diag.Errorf("failed to set policy_group_reference during DCF Policy Group read: %s", err)
-			}
-		} else if subPolicy.AttachmentPoint != (&goaviatrix.AttachmentPoint{}) {
-			policyAttachmentPoints.Add(map[string]any{
+		case subPolicy.AttachmentPoint != nil:
+			policyAttachmentPoints = append(policyAttachmentPoints, map[string]any{
 				"name":        subPolicy.AttachmentPoint.Name,
 				"uuid":        subPolicy.AttachmentPoint.UUID,
 				"target_uuid": subPolicy.AttachmentPoint.TargetUUID,
 				"priority":    subPolicy.Priority,
 			})
-			if err := d.Set("attachment_point", policyAttachmentPoints); err != nil {
-				return diag.Errorf("failed to set attachment_point during DCF Policy Group read: %s", err)
-			}
 		}
+	}
+	if err := d.Set("ruleset_reference", policyLists); err != nil {
+		return diag.Errorf("failed to set ruleset_reference during DCF Policy Group read: %s", err)
+	}
+	if err := d.Set("policy_group_reference", policyBlocks); err != nil {
+		return diag.Errorf("failed to set policy_group_reference during DCF Policy Group read: %s", err)
+	}
+	if err := d.Set("attachment_point", policyAttachmentPoints); err != nil {
+		return diag.Errorf("failed to set attachment_point during DCF Policy Group read: %s", err)
 	}
 
 	d.SetId(policyBlock.UUID)
@@ -377,7 +369,7 @@ func resourceAviatrixDCFPolicyGroupUpdate(ctx context.Context, d *schema.Resourc
 		return diag.Errorf("failed to update DCF Policy Group: %s", err)
 	}
 
-	return nil
+	return resourceAviatrixDCFPolicyGroupRead(ctx, d, meta)
 }
 
 func resourceAviatrixDCFPolicyGroupDelete(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
