@@ -1,10 +1,5 @@
 package goaviatrix
 
-import (
-	"context"
-	"strconv"
-)
-
 type Version struct {
 	CID           string `form:"CID,omitempty"`
 	Action        string `form:"action,omitempty"`
@@ -63,23 +58,4 @@ func (c *Client) GetVersionInfo() (*VersionInfo, error) {
 		Current:  data.Results.CurrentVersion,
 		Previous: data.Results.PreviousVersion,
 	}, nil
-}
-
-func (c *Client) GetCompatibleImageVersion(ctx context.Context, cloudType int, softwareVersion string) (string, error) {
-	form := map[string]string{
-		"action":           "get_compatible_image_version",
-		"CID":              c.CID,
-		"software_version": softwareVersion,
-		"cloud_type":       strconv.Itoa(cloudType),
-	}
-	var data struct {
-		Results struct {
-			ImageVersion string `json:"image_version"`
-		}
-	}
-	err := c.GetAPIContext(ctx, &data, form["action"], form, BasicCheck)
-	if err != nil {
-		return "", err
-	}
-	return data.Results.ImageVersion, nil
 }

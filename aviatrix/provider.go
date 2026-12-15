@@ -234,7 +234,6 @@ func Provider() *schema.Provider {
 			"aviatrix_firenet_vendor_integration":           dataSourceAviatrixFireNetVendorIntegration(),
 			"aviatrix_gateway":                              dataSourceAviatrixGateway(),
 			"aviatrix_gateway_group":                        dataSourceAviatrixGatewayGroup(),
-			"aviatrix_gateway_image":                        dataSourceAviatrixGatewayImage(),
 			"aviatrix_network_domains":                      dataSourceAviatrixNetworkDomains(),
 			"aviatrix_smart_groups":                         dataSourceAviatrixSmartGroups(),
 			"aviatrix_spoke_gateway":                        dataSourceAviatrixSpokeGateway(),

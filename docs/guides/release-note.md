@@ -15,6 +15,7 @@ description: |-
 | Change | Description |
 | :--- | :--- |
 | AVX-85500 | Removed the `aviatrix_qos_class`, `aviatrix_qos_policy_list`, `aviatrix_sla_class`, `aviatrix_link_hierarchy` and `aviatrix_traffic_classifier` resources. These Edge QoS and policy-based routing (IPSLA) features never reached GA, and their Controller APIs were removed in 7.2. Remove these resources from your configuration and run `terraform state rm` on any remaining instances before upgrading. |
+| AVX-52247 | Removed the previously deprecated `aviatrix_gateway_image` data source. |
 
 ## 10.2.0
 ### Notes:
